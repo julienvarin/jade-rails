@@ -1,6 +1,6 @@
 # Jade Rails
 
-A train route-building board game across East Asia, Germany, France, Africa, the Middle East, the whole World or Île-de-France, for 1 player against 1–3 bots (Easy, Medium, Hard).
+A train route-building board game across East Asia, Germany, France, Africa, the Middle East, the whole World, Île-de-France or Berlin, for 1 player against 1–3 bots (Easy, Medium, Hard).
 
 **Play online: https://julienvarin.github.io/jade-rails/** (the Pop version).
 
@@ -30,4 +30,4 @@ One player clicks **Host a room** and shares the 4-letter code (or the link). Fr
 
 Bot self-check: open the browser console and run `simulate()`.
 
-Map geography (coastlines, borders, rivers, lakes) comes from [Natural Earth](https://www.naturalearthdata.com), public domain. Shaded relief is baked from [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) elevation data (SRTM, ETOPO1 and others).
+Map geography (coastlines, borders, rivers, lakes) comes from [Natural Earth](https://www.naturalearthdata.com), public domain. Île-de-France and Berlin stations, rivers and lakes come from [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors, ODbL); département and district outlines from [france-geojson](https://github.com/gregoiredavid/france-geojson), [Berlin-Geodaten](https://github.com/funkeinteraktiv/Berlin-Geodaten) and [deutschlandGeoJSON](https://github.com/isellsoap/deutschlandGeoJSON). Shaded relief is baked from [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) elevation data (SRTM, ETOPO1 and others).
