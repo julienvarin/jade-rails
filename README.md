@@ -15,7 +15,8 @@ Open `jade-rails.html` in any browser. No install, no server, works offline.
 Tick **Fun mode** in the menu before starting:
 
 - **Express lines**: 6 busy routes per map take two colors, half the cards in each (wilds fill gaps).
-- **Ferries** (⚓): routes over water need at least one wild.
+- **Ferries** (⚓): routes over water look like a boat wake and need at least one wild.
+- **Golden lines** (★) and **lucky lines** (♣): 2 of each per map. The first player to claim a golden line gets +5 points, and a lucky line gives a free card.
 - **TNT cards** (🧨): 3 in the deck. Spend 2 on your turn to blow up someone else's route. They keep the points and get their trains back, and anyone can claim it again.
 
 ## Play online with friends
