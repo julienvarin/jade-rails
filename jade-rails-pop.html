@@ -82,6 +82,7 @@ h2{margin:0 0 6px;font-size:26px;font-weight:700;color:var(--accent)}
 .c-yellow{background:radial-gradient(circle at 50% 120%,#f2a900,#ffd43b 70%);color:#7a5200}.c-green{background:radial-gradient(circle at 50% 120%,#1f9d55,#51cf66 70%)}
 .c-blue{background:radial-gradient(circle at 50% 120%,#1c64f2,#4dabf7 70%)}.c-purple{background:radial-gradient(circle at 50% 120%,#7b2ff7,#b06cff 70%)}
 .c-black{background:radial-gradient(circle at 50% 120%,#1b1530,#4a4266 70%)}.c-white{background:radial-gradient(circle at 50% 120%,#d9d4ea,#fff 70%);color:#6b6390}
+.c-wreck{background:radial-gradient(circle at 50% 120%,#7a1f00,#ff6b00 70%)}.boom{font-size:30px;position:relative;filter:drop-shadow(0 2px 0 #0004)}
 .c-wild{background:conic-gradient(from 0deg,#ff4d6d,#ffd43b,#51cf66,#4dabf7,#b06cff,#ff4d6d);animation:spinbg 4s linear infinite}
 @keyframes spinbg{to{filter:hue-rotate(360deg)}}
 .deck{background:repeating-linear-gradient(45deg,#7c5cff 0 8px,#6a49f0 8px 16px);flex-direction:column;font-size:20px}.deck small{font-size:12px;opacity:.9}
@@ -344,6 +345,7 @@ const PTS=[0,1,2,4,7,10,15];
 const PCOL=["#12a594","#d6409f","#a1662f","#5b5bd6"];
 const LEVELS=["Easy","Medium","Hard"];
 const BOT_NAMES=["Mei","Kenji","Arun"];
+const WRECKS=6,WRECK_COST=2; // fun mode: wrecker cards in the deck, and how many clear one route
 
 function useMap(id){if(MAP===MAPS[id])return;MAP=MAPS[id];({cities:CITIES,land:LAND}=MAP);
   const[lo,la,sx,sy]=MAP.proj;LL=([lon,lat])=>[(lon-lo)*sx,(la-lat)*sy];ROUTES=[];
@@ -353,6 +355,12 @@ function useMap(id){if(MAP===MAPS[id])return;MAP=MAPS[id];({cities:CITIES,land:L
   ADJ={};for(const c in CITIES)ADJ[c]=[];ROUTES.forEach(r=>{ADJ[r.a].push(r);ADJ[r.b].push(r)});LABEL=placeLabels();
   // ticket value = shortest possible route in trains
   TICKETS=[...MAP.tickets.map(d=>[...d,false]),...MAP.long.map(d=>[...d,true])].map(([a,b,long])=>({a,b,long,pts:shortest(a,b,r=>r.len).cost}));
+  // Fun mode: routes mostly over water are ferries; the 6 single routes tickets use most become two-color express lines.
+  const wet=([lon,lat])=>!LAND.some(P=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[x1,y1]=P[i],[x2,y2]=P[j];if((y1>lat)!==(y2>lat)&&lon<(x2-x1)*(lat-y1)/(y2-y1)+x1)c=!c}return c});
+  for(const r of ROUTES){const A=CITIES[r.a],B=CITIES[r.b];const w=[.2,.35,.5,.65,.8].map(t=>wet([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]));r.ferry=w[2]&&w.filter(Boolean).length>=4}
+  const use=ROUTES.map(()=>0);TICKETS.forEach(T=>shortest(T.a,T.b,r=>r.len).routes.forEach(id=>use[id]++));
+  ROUTES.filter(r=>r.pair<0&&r.color!=="gray"&&!r.ferry&&r.len>=2).sort((x,y)=>use[y.id]-use[x.id]||x.id-y.id).slice(0,6)
+    .forEach(r=>r.c2=COLORS[(COLORS.indexOf(r.color)+3)%8]);
   buildMap();setVB(0,0,W)}
 
 // City names go in the spot around the dot that covers the least track, other names and dots (greedy, busiest cities first).
@@ -391,9 +399,9 @@ const human=()=>G.players[ME];
 function log(m){G.log.unshift(m);if(G.log.length>80)G.log.pop()}
 
 // ---------- Rules ----------
-function newGame(setup,map=MAP.id){clearTimeout(timer);useMap(map);
-  G={map,players:setup.map((s,i)=>({...s,i,color:PCOL[i],hand:Object.fromEntries([...COLORS,"wild"].map(c=>[c,0])),trains:45,tickets:[],score:0})),
-    deck:shuffle([...COLORS.flatMap(c=>Array(12).fill(c)),...Array(14).fill("wild")]),discard:[],faceUp:Array(5).fill(null),
+function newGame(setup,map=MAP.id,fun=false){clearTimeout(timer);useMap(map);
+  G={map,fun,players:setup.map((s,i)=>({...s,i,color:PCOL[i],hand:Object.fromEntries([...COLORS,"wild","wreck"].map(c=>[c,0])),trains:45,tickets:[],score:0})),
+    deck:shuffle([...COLORS.flatMap(c=>Array(12).fill(c)),...Array(14).fill("wild"),...Array(fun?WRECKS:0).fill("wreck")]),discard:[],faceUp:Array(5).fill(null),
     tdeck:shuffle(TICKETS.map((_,i)=>i).filter(i=>!TICKETS[i].long)),ldeck:shuffle(TICKETS.map((_,i)=>i).filter(i=>TICKETS[i].long)),owner:ROUTES.map(()=>null),cur:0,drawn:0,finalLeft:-1,passes:0,log:[],over:false,pending:null};
   for(const p of G.players)for(let k=0;k<4;k++)p.hand[drawDeck()]++;
   refill();
@@ -420,17 +428,28 @@ function afterDraw(wild){G.passes=0;G.drawn++;if(wild||G.drawn>=2||!canDrawAny(t
 function free(r,p){if(G.owner[r.id]!==null)return false;if(r.pair<0)return true;const o=G.owner[r.pair];
   return o===null||(o!==p.i&&G.players.length>3)} // doubles: both usable only with 4 players, never both by one player
 const routeOk=(r,p)=>free(r,p)&&p.trains>=r.len;
-function payOptions(r,p){const o=(r.color==="gray"?COLORS:[r.color]).filter(c=>p.hand[c]&&p.hand[c]+p.hand.wild>=r.len);
-  if(p.hand.wild>=r.len)o.push("wild");return o}
-function claim(rid,c){const r=ROUTES[rid],p=cur();if(!r||G.drawn||!routeOk(r,p)||!payOptions(r,p).includes(c))return false;
-  const n=c==="wild"?0:Math.min(p.hand[c],r.len);p.hand[c]-=n;p.hand.wild-=r.len-n;
-  G.discard.push(...Array(n).fill(c),...Array(r.len-n).fill("wild"));
+// Cards a route costs when paid with color c: {color:n, wild:m}, or null if the hand can't pay.
+// Fun mode: a ferry needs at least one wild; an express line takes half its cards in each of its two colors (wilds fill gaps).
+function payFor(r,p,c){const h=p.hand;
+  if(G.fun&&r.c2){if(c!=="mix")return null;const n1=Math.ceil(r.len/2),a=Math.min(h[r.color],n1),b=Math.min(h[r.c2],r.len-n1),w=r.len-a-b;
+    return h.wild>=w?{[r.color]:a,[r.c2]:b,wild:w}:null}
+  if(c==="wild")return h.wild>=r.len?{wild:r.len}:null;
+  if(!COLORS.includes(c)||r.color!=="gray"&&c!==r.color||!h[c])return null;
+  const n=Math.min(h[c],r.len-(G.fun&&r.ferry?1:0)),w=r.len-n;return h.wild>=w?{[c]:n,wild:w}:null}
+const payOptions=(r,p)=>(G.fun&&r.c2?["mix"]:[...COLORS,"wild"]).filter(c=>{const k=payFor(r,p,c);return k&&(c==="wild"||c==="mix"||k[c]>0)});
+function claim(rid,c){const r=ROUTES[rid],p=cur(),cost=r&&!G.drawn&&routeOk(r,p)&&payFor(r,p,c);if(!cost)return false;
+  for(const k in cost){p.hand[k]-=cost[k];G.discard.push(...Array(cost[k]).fill(k))}
   const before=p.tickets.filter(t=>connected(p,TICKETS[t].a,TICKETS[t].b));G.owner[rid]=p.i;G.lastClaim={rid,at:Date.now()};p.trains-=r.len;p.score+=PTS[r.len];G.passes=0;
   sfx("claim",r.len);fxClaim(r,p.i);
   if(p===human())p.tickets.filter(t=>!before.includes(t)&&connected(p,TICKETS[t].a,TICKETS[t].b)).forEach((t,i)=>{
     sfx("done",0,r.len*.14+.5+i*1.4);if(!SIM)setTimeout(()=>fxTicket(t),r.len*140+500+i*1400)});
   log(`${p.name} claimed ${r.a} – ${r.b} (+${PTS[r.len]}).`);endTurn();return true}
 
+// Fun mode: spend wrecker cards to clear someone else's route. They keep the points and get the trains back; anyone may claim it again.
+function wreck(rid){const r=ROUTES[rid],p=cur();if(!G.fun||!r||G.drawn||G.pending||p.hand.wreck<WRECK_COST)return false;const o=G.owner[rid];
+  if(o===null||o===p.i)return false;p.hand.wreck-=WRECK_COST;G.discard.push(...Array(WRECK_COST).fill("wreck"));
+  G.owner[rid]=null;G.players[o].trains+=r.len;G.passes=0;sfx("wreck");fxWreck(r);
+  G.wrecks=(G.wrecks||0)+1;log(`${p.name} wrecked ${G.players[o].name}'s ${r.a} – ${r.b} line!`);endTurn();return true}
 function drawTickets(){if(G.drawn||G.pending||!G.tdeck.length)return false;const p=cur();
   G.pending={p:p.i,offered:G.tdeck.splice(-3).reverse(),min:1};log(`${p.name} drew destination tickets.`);sfx("ticket");
   if(p.bot)keepTickets(chooseTickets(p,G.pending.offered,1));else{render();if(p===human())showTickets()}return true}
@@ -487,6 +506,7 @@ function botTurn(p){if(G.over||G.pending||cur()!==p)return;
   const anyAfford=()=>ROUTES.filter(afford).sort((a,b)=>b.len-a.len);
   const endgame=G.finalLeft>0||G.players.some(q=>q.trains<=3);
   if(Math.random()<RANDOM[L]){const a=anyAfford();return a.length&&Math.random()<.5?botClaim(p,pick(a)):botDraw(p,new Set())}
+  if(G.fun&&L>0&&p.hand.wreck>=WRECK_COST){const t=botWreck(p);if(t>=0)return wreck(t)}
   const c=[...plan.need.keys()].map(i=>ROUTES[i]).filter(afford).sort((a,b)=>plan.need.get(b.id)-plan.need.get(a.id));
   if(c.length)return botClaim(p,c[0]);
   if(!plan.open&&!endgame&&L>0&&p.trains>=18&&G.tdeck.length)return drawTickets();
@@ -494,7 +514,11 @@ function botTurn(p){if(G.over||G.pending||cur()!==p)return;
   if(a.length&&(endgame||(!plan.open&&a[0].len>=2)||!canDrawAny()))return botClaim(p,a[0]);
   botDraw(p,wants(p,plan.need))}
 function wants(p,need){const w=new Set();for(const rid of need.keys()){const r=ROUTES[rid];
-  w.add(r.color==="gray"?COLORS.reduce((a,c)=>p.hand[c]>p.hand[a]?c:a):r.color)}return w}
+  w.add(r.color==="gray"?COLORS.reduce((a,c)=>p.hand[c]>p.hand[a]?c:a):r.color);if(G.fun&&r.c2)w.add(r.c2)}if(G.fun&&p.level===2)w.add("wreck");return w}
+// Wreck the opponent route that most shortens this bot's open tickets (only if it saves 3+ trains).
+function botWreck(p){const via=r=>G.owner[r.id]===p.i?0:G.owner[r.id]===null?(free(r,p)?r.len:Infinity):r.len+.01;let best=-1,gain=2;
+  for(const t of p.tickets){const T=TICKETS[t];if(connected(p,T.a,T.b))continue;const s=shortest(T.a,T.b,via),now=shortest(T.a,T.b,wFor(p)).cost;
+    const opp=s.routes.filter(id=>G.owner[id]!==null&&G.owner[id]!==p.i);if(opp.length&&now-s.cost>gain){gain=now-s.cost;best=opp[0]}}return best}
 function botClaim(p,r){const o=payOptions(r,p).sort((x,y)=>(y==="wild"?-1:p.hand[y])-(x==="wild"?-1:p.hand[x]));claim(r.id,o[0])}
 function botDraw(p,want){if(!canDrawAny()){const a=ROUTES.filter(r=>routeOk(r,p)&&payOptions(r,p).length);return a.length?botClaim(p,a[0]):pass()}
   botPick(p,want,true);if(!G.over&&cur()===p&&G.drawn===1)botPick(p,want,false)||endTurn()}
@@ -505,12 +529,12 @@ function botPick(p,want,first){const F=G.faceUp,ok=i=>F[i]&&(first||F[i]!=="wild
   i=[0,1,2,3,4].find(ok);return i!==undefined&&takeFace(i)}
 
 // Self-check: all-bot games must end and score sanely. Run simulate() in the console.
-function simulate(n=30,levels=[0,1,2,2],map=MAP.id){SIM=true;const wins=[0,0,0,0],totals=[0,0,0,0];
-  try{for(let g=0;g<n;g++){newGame(levels.map((l,i)=>({name:"B"+i+LEVELS[l],bot:true,level:l})),map);let k=0;
+function simulate(n=30,levels=[0,1,2,2],map=MAP.id,fun=false){SIM=true;const wins=[0,0,0,0],totals=[0,0,0,0];
+  try{for(let g=0;g<n;g++){newGame(levels.map((l,i)=>({name:"B"+i+LEVELS[l],bot:true,level:l})),map,fun);let k=0;
     while(!G.over&&k++<5000)botTurn(cur());console.assert(G.over,"game did not end");
     console.assert(G.players.every(p=>p.trains>=0&&Object.values(p.hand).every(v=>v>=0)),"negative stock");
     console.assert(G.players.every(p=>p.tickets.filter(t=>TICKETS[t].long).length<=1)&&!G.tdeck.some(t=>TICKETS[t].long),"long ticket leaked");
-    console.assert(G.deck.length+G.discard.length+G.faceUp.filter(Boolean).length+G.players.reduce((s,p)=>s+cardCount(p),0)===110,"card leak");
+    console.assert(G.deck.length+G.discard.length+G.faceUp.filter(Boolean).length+G.players.reduce((s,p)=>s+cardCount(p),0)===110+(fun?WRECKS:0),"card leak");
     wins[G.results[0].p.i]++;G.results.forEach(r=>totals[r.p.i]+=r.total)}}
   finally{SIM=false;G=null}return{wins,avg:totals.map(t=>Math.round(t/n))}}
 
@@ -534,7 +558,8 @@ const SFX={
   final:t=>[0,.4,.8].forEach(d=>{tone(523,t+d,.7,{type:"triangle",vol:.1});tone(1046,t+d,.5,{vol:.03})}),
   win:t=>[523,659,784,1047].forEach((f,i)=>tone(f,t+i*.14,i===3?.8:.35,{type:"triangle",vol:.12})),
   lose:t=>[392,349,294].forEach((f,i)=>tone(f,t+i*.22,.5,{type:"triangle",vol:.1})),
-  error:t=>tone(220,t,.15,{type:"square",vol:.04,to:150})};
+  error:t=>tone(220,t,.15,{type:"square",vol:.04,to:150}),
+  wreck:t=>{noise(t,.6,{vol:.6,freq:180,q:.6});noise(t+.05,.4,{vol:.3,freq:700});tone(160,t,.5,{type:"sawtooth",vol:.06,to:50})}};
 function sfx(name,arg,delay=0){if(SIM||muted)return;try{AC=AC||new AudioContext();if(AC.state==="suspended")AC.resume();SFX[name](AC.currentTime+.02+delay,arg)}catch{}}
 
 // ---------- Map effects ----------
@@ -545,6 +570,7 @@ function fxClaim(r,o){const[x1,y1]=XY(r.a),[x2,y2]=XY(r.b);
   const pops=Array.from({length:10+r.len*3},(_,i)=>{const t=Math.random(),a=Math.random()*6.28,d=20+Math.random()*50;
     return`<circle class="fx-pop" cx="${x1+(x2-x1)*t}" cy="${y1+(y2-y1)*t}" r="${2+Math.random()*4}" fill="${i%3?PCOL[o]:"#ffd43b"}" stroke="#fff" stroke-width="1.5" style="--x:${Math.cos(a)*d}px;--y:${Math.sin(a)*d}px;animation-delay:${t*r.len*70}ms"/>`}).join("");
   fxAdd(segLine(r,"fx-glow",PCOL[o])+pops+`<text class="fx-pts" x="${mx}" y="${my-14}" fill="${PCOL[o]}">+${PTS[r.len]}</text>`+(cheer?`<text class="fx-word" x="${mx}" y="${my-50}">${cheer}</text>`:""),1700)}
+function fxWreck(r){const[x1,y1]=XY(r.a),[x2,y2]=XY(r.b);fxAdd(segLine(r,"fx-glow","#ff6b00")+`<text class="fx-word" x="${(x1+x2)/2}" y="${(y1+y2)/2-20}">Boom!</text>`,1500)}
 function ownedPath(p,a,b){const prev={[a]:null},q=[a];
   while(q.length){const c=q.shift();if(c===b)break;for(const r of ADJ[c])if(G.owner[r.id]===p.i){const n=r.a===c?r.b:r.a;if(!(n in prev)){prev[n]=r;q.push(n)}}}
   const out=[];for(let c=b;prev[c];){const r=prev[c];out.push(r);c=r.a===c?r.b:r.a}return out}
@@ -581,7 +607,7 @@ function resume(g){clearTimeout(timer);useMap(g.map||"asia");G=g;closeOv();rende
 // The host's browser runs the game and the bots. Guests send their moves to the host and get the whole state back after every change.
 // ponytail: host tab must stay open (closing it ends the game); move the game into a Cloudflare Durable Object if that ever hurts.
 const ROOM=(new URLSearchParams(location.search).get("room")||"").toUpperCase().slice(0,4);
-const ACTIONS={takeFace,takeDeck,claim,drawTickets,pass,keepTickets};
+const ACTIONS={takeFace,takeDeck,claim,drawTickets,pass,keepTickets,wreck};
 let ticketsOpen=false;
 function act(a,...args){if(NET&&!NET.host)return NET.conn.send({a,args});ACTIONS[a](...args)}
 const loadPeer=()=>window.Peer?Promise.resolve():new Promise((ok,err)=>{const s=document.createElement("script");
@@ -592,7 +618,7 @@ const lobbyHTML=names=>names.map((n,i)=>`<div class="player" style="--pc:${PCOL[
 function lobbyUpdate(){const names=lobbyNames();if($("lobbyList"))$("lobbyList").innerHTML=lobbyHTML(names);for(const c of NET.conns.keys())c.send({lobby:names})}
 function broadcast(){if(NET?.host&&NET.started)for(const[c,seat]of NET.conns)if(seat!==null&&c.open)c.send({G,me:seat})}
 
-async function hostRoom(name,map){await loadPeer();leaveNet();
+async function hostRoom(name,map,fun){await loadPeer();leaveNet();
   const code=Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.random()*24|0]).join(""),peer=new Peer("jade-rails-"+code);
   NET={host:true,peer,code,name,conns:new Map(),started:false};
   peer.on("error",e=>toast(e.type==="unavailable-id"?"Room code taken, try again.":"Online error: "+e.type));
@@ -606,7 +632,7 @@ async function hostRoom(name,map){await loadPeer();leaveNet();
     $("goBtn").onclick=()=>{const guests=[...NET.conns.keys()],bots=pickBots();
       if(!guests.length&&!bots.length)return toast("Wait for a friend to join, or add a bot.");if(guests.length+bots.length>3)return toast("4 players max.");
       guests.forEach((c,i)=>NET.conns.set(c,i+1));NET.started=true;closeOv();ME=0;
-      newGame([{name,bot:false},...guests.map(c=>({name:c.nm,bot:false})),...bots],$("mp").value)}});
+      newGame([{name,bot:false},...guests.map(c=>({name:c.nm,bot:false})),...bots],$("mp").value,fun)}});
   peer.on("connection",conn=>conn.on("open",()=>{if(NET?.peer!==peer)return conn.close();const nm=clean(conn.metadata?.name),refuse=m=>{conn.send({err:m});setTimeout(()=>conn.close(),500)};
     if(NET.started){ // same name can take back a seat that lost its connection
       const taken=new Set(NET.conns.values()),seat=G.players.findIndex((p,i)=>i&&!p.bot&&p.name===nm&&!taken.has(i));
@@ -646,7 +672,7 @@ function ov(html){overlay.innerHTML=`<div class="modal"><div class="grip" title=
   m.firstChild.onpointerdown=e=>{e.preventDefault();const sx=e.clientX-dragXY[0],sy=e.clientY-dragXY[1];
     const mv=ev=>{dragXY=[ev.clientX-sx,ev.clientY-sy];place()},up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up)};
     addEventListener("pointermove",mv);addEventListener("pointerup",up)}}
-const card=(c,inner)=>`<svg class="ic" viewBox="0 0 64 36"><use href="#${c==="wild"?"loco":"car"}"/></svg>${inner||""}`;
+const card=(c,inner)=>(c==="wreck"?`<span class="boom">💥</span>`:`<svg class="ic" viewBox="0 0 64 36"><use href="#${c==="wild"?"loco":"car"}"/></svg>`)+(inner||"");
 // destination ticket: mini map with both cities and a dashed line between them
 function ticketHTML(t,cls){const T=TICKETS[t],[x1,y1]=XY(T.a),[x2,y2]=XY(T.b);
   return`<div class="ticket ${cls}${T.long?" long":""}" data-t="${t}"><svg class="mm" viewBox="0 0 ${W} ${H}"><use href="#mini"/>
@@ -689,11 +715,12 @@ function routeSVG(r){const[x1,y1]=XY(r.a),[x2,y2]=XY(r.b),dx=x2-x1,dy=y2-y1,d=Ma
   const a=Math.atan2(dy,dx)*180/Math.PI,ang=(Math.abs(a)>90?a+180:a).toFixed(1); // keep cars wheels-down
   const pad=9,seg=(d-2*pad)/r.len,cl=seg-3,o=G?G.owner[r.id]:null,fresh=G&&G.lastClaim&&G.lastClaim.rid===r.id&&Date.now()-G.lastClaim.at<900;
   const op=G&&o===null&&!free(r,human())?.22:1,h=Math.min(cl*36/64,15);
-  let s=`<g class="route${o!==null?" owned":""}" data-rid="${r.id}" opacity="${op}"><title>${r.a} – ${r.b}: ${r.len} ${r.color}${o!==null?" (claimed by "+G.players[o].name+")":""}</title>`+
+  let s=`<g class="route${o!==null?" owned":""}" data-rid="${r.id}" opacity="${op}"><title>${r.a} – ${r.b}: ${r.len} ${r.color}${G?.fun&&r.c2?" + "+r.c2:""}${G?.fun&&r.ferry?", ferry (needs 1 wild)":""}${o!==null?" (claimed by "+G.players[o].name+")":""}</title>`+
     `<line x1="${x1+ox}" y1="${y1+oy}" x2="${x2+ox}" y2="${y2+oy}" stroke="transparent" stroke-width="14"/>`;
   for(let k=0;k<r.len;k++){const t=pad+seg*(k+.5),tr=`translate(${(x1+ox+ux*t).toFixed(1)} ${(y1+oy+uy*t).toFixed(1)}) rotate(${ang})`;
-    const slot=`<rect x="${(-cl/2).toFixed(1)}" y="-4" width="${cl.toFixed(1)}" height="8" rx="4" fill="${HEX[r.color]}" stroke="#2b1d52" stroke-width="1.6"${o!==null?' opacity=".35"':""}/>`;
+    const slot=`<rect x="${(-cl/2).toFixed(1)}" y="-4" width="${cl.toFixed(1)}" height="8" rx="4" fill="${HEX[G?.fun&&r.c2&&k%2?r.c2:r.color]}" stroke="#2b1d52" stroke-width="1.6"${o!==null?' opacity=".35"':""}/>`;
     s+=`<g transform="${tr}">${slot}${o===null?"":`<g class="${fresh?"fresh":""}" style="color:${PCOL[o]};animation-delay:${k*70}ms"><use href="#${flatCars?"f":""}${k===0?"loco":"car"}" x="${(-cl/2).toFixed(1)}" y="${(-h/2-2).toFixed(1)}" width="${cl.toFixed(1)}" height="${h.toFixed(1)}" preserveAspectRatio="none" filter="url(#carshadow)"/></g>`}</g>`}
+  if(G?.fun&&r.ferry&&o===null)s+=`<text x="${(x1+x2)/2+ox}" y="${(y1+y2)/2+oy+6}" text-anchor="middle" font-size="17" style="paint-order:stroke;stroke:#fff;stroke-width:4px">⚓</text>`;
   return s+"</g>"}
 
 function render(){if(SIM||!G)return;const me=human(),myTurn=cur()===me&&!G.over&&!G.pending;
@@ -703,10 +730,10 @@ function render(){if(SIM||!G)return;const me=human(),myTurn=cur()===me&&!G.over&
   $("players").innerHTML=G.players.map(p=>`<div class="player ${p===cur()&&!G.over?"active":""}" style="--pc:${p.color}"><span class="dot"></span>
     <div class="pname">${p.name}<div class="sub">${p.bot?LEVELS[p.level]+" bot":p===me?"You":"Online"}</div></div>
     <div class="stats"><span class="st" title="Trains left"><svg viewBox="0 0 64 36"><use href="#loco"/></svg>${p.trains}</span><span class="st" title="Cards in hand"><span class="mc">${cardCount(p)}</span></span><span class="st" title="Destination tickets"><svg viewBox="0 0 24 16"><use href="#tix"/></svg>${p.tickets.length}</span><span class="st" title="Longest route"><svg class="trk" viewBox="0 0 24 24"><use href="#track"/></svg>${longest(p)}</span></div><div class="score">${p.score}</div></div>`).join("");
-  $("market").innerHTML=G.faceUp.map((c,i)=>c?`<div class="tcard c-${c} ${!myTurn||(c==="wild"&&G.drawn)?"disabled":""}" data-i="${i}" title="${c}">${card(c,c==="wild"?`<span class="lbl">Wild</span>`:"")}</div>`:`<div class="tcard empty"></div>`).join("")+
+  $("market").innerHTML=G.faceUp.map((c,i)=>c?`<div class="tcard c-${c} ${!myTurn||(c==="wild"&&G.drawn)?"disabled":""}" data-i="${i}" title="${c}">${card(c,c==="wild"?`<span class="lbl">Wild</span>`:c==="wreck"?`<span class="lbl">Wrecker</span>`:"")}</div>`:`<div class="tcard empty"></div>`).join("")+
     `<div class="tcard deck ${!myTurn||!(G.deck.length||G.discard.length)?"disabled":""}" data-i="deck" title="Draw from deck"><small>Deck</small>${G.deck.length+G.discard.length}</div>`;
   $("ticketBtn").disabled=!myTurn||G.drawn>0||!G.tdeck.length;
-  $("hand").innerHTML=[...COLORS,"wild"].map(c=>`<div class="tcard c-${c} ${me.hand[c]?"":"zero"}" title="${c}">${card(c,`<span class="n">${me.hand[c]}</span>`)}</div>`).join("");
+  $("hand").innerHTML=[...COLORS,"wild",...(G.fun?["wreck"]:[])].map(c=>`<div class="tcard c-${c} ${me.hand[c]?"":"zero"}" title="${c}">${card(c,`<span class="n">${me.hand[c]}</span>`)}</div>`).join("");
   $("tickets").innerHTML=me.tickets.map(t=>{const T=TICKETS[t];return ticketHTML(t,connected(me,T.a,T.b)?"done":"")}).join("")||`<span class="sub">None yet</span>`;
   const stuck=myTurn&&!G.drawn&&!canDrawAny()&&!G.tdeck.length&&!ROUTES.some(r=>routeOk(r,me)&&payOptions(r,me).length);
   $("status").innerHTML=(G.over?"Game over":G.pending?(G.pending.p===ME?"Choose your destination tickets":`${G.players[G.pending.p].name} is choosing tickets…`):
@@ -739,6 +766,7 @@ function showSetup(){const sv=loadSave();
     <div class="row"><label for="mp">Map</label><select id="mp">${Object.values(MAPS).map(m=>`<option value="${m.id}" ${m===MAP?"selected":""}>${m.name}</option>`).join("")}</select></div>
     <div class="row"><label for="nm">Your name</label><input id="nm" value="You" maxlength="12"></div>
     ${botRows(true)}
+    <div class="row"><label for="fun">Fun mode <span class="sub">two-color lines, ⚓ ferries need a wild, 💥 ${WRECK_COST} wreckers clear a route</span></label><input type="checkbox" id="fun"></div>
     <button class="primary wide" id="startBtn">Start game</button>
     <h3 style="margin-top:16px">Play online with friends</h3>
     <div class="row"><button class="ghost wide" id="hostBtn">Host a room</button></div>
@@ -746,10 +774,12 @@ function showSetup(){const sv=loadSave();
   if(sv)$("resumeBtn").onclick=()=>{leaveNet();resume(sv)};
   const myName=()=>{const n=clean($("nm").value);try{localStorage.setItem("jr-name",n)}catch{}return n};
   $("nm").value=(()=>{try{return localStorage.getItem("jr-name")}catch{}})()||"You";
+  try{$("fun").checked=localStorage.getItem("jr-fun")==="1"}catch{}
+  const fun=()=>{const f=$("fun").checked;try{localStorage.setItem("jr-fun",f?"1":"0")}catch{}return f};
   $("startBtn").onclick=()=>{const bots=pickBots();
-    if(!bots.length)return toast("Pick at least one opponent.");leaveNet();closeOv();newGame([{name:myName(),bot:false},...bots],$("mp").value)};
+    if(!bots.length)return toast("Pick at least one opponent.");leaveNet();closeOv();newGame([{name:myName(),bot:false},...bots],$("mp").value,fun())};
   const online=f=>()=>{const n=myName();if(n==="You")return toast("Type your name first.");f(n)};
-  $("hostBtn").onclick=online(n=>hostRoom(n,$("mp").value));
+  $("hostBtn").onclick=online(n=>hostRoom(n,$("mp").value,fun()));
   $("joinBtn").onclick=online(n=>{const c=$("code").value.trim().toUpperCase();c.length===4?joinRoom(c,n):toast("Enter the 4-letter room code.")})}
 const botRows=on=>BOT_NAMES.map((n,i)=>`<div class="row"><label for="b${i}">${n}</label><select id="b${i}"><option value="-1">Not playing</option>${LEVELS.map((l,j)=>`<option value="${j}" ${on&&j===1?"selected":""}>${l}</option>`).join("")}</select></div>`).join("");
 const pickBots=()=>BOT_NAMES.map((n,i)=>({name:n,bot:true,level:+$("b"+i).value})).filter(b=>b.level>=0);
@@ -758,12 +788,18 @@ const clean=s=>String(s||"").replace(/[<>&"']/g,"").trim().slice(0,12)||"You"; /
 $("map").addEventListener("click",e=>{if(panMoved)return;const g=e.target.closest("[data-rid]");if(!g||!G)return;const r=ROUTES[+g.dataset.rid],me=human();
   if(G.over||cur()!==me||G.pending)return nope("Wait for your turn.");
   if(G.drawn)return nope("You already drew a card: draw one more.");
+  const o0=G.owner[r.id];
+  if(G.fun&&o0!==null&&o0!==me.i){if(me.hand.wreck<WRECK_COST)return nope(`Collect ${WRECK_COST} wrecker cards to clear someone's route.`);
+    ov(`<h2>Wreck ${r.a} – ${r.b}?</h2><p class="muted">Uses ${WRECK_COST} wrecker cards. ${G.players[o0].name} keeps the points and gets the trains back.</p>
+      <div class="row"><button class="ghost wide" id="cancelPay">Cancel</button><button class="primary wide" id="wreckBtn">💥 Wreck it</button></div>`);
+    $("wreckBtn").onclick=()=>{closeOv();act("wreck",r.id)};$("cancelPay").onclick=closeOv;return}
   if(!free(r,me))return nope("That route isn't available.");
   if(me.trains<r.len)return nope("Not enough trains left.");
-  const o=payOptions(r,me);if(!o.length)return nope(`Need ${r.len} ${r.color==="gray"?"cards of one color":r.color+" cards"} (wilds count).`);
+  const o=payOptions(r,me);if(!o.length)return nope(G.fun&&r.c2?`Need ${Math.ceil(r.len/2)} ${r.color} + ${r.len-Math.ceil(r.len/2)} ${r.c2} (wilds count).`:
+    `Need ${r.len} ${r.color==="gray"?"cards of one color":r.color+" cards"} (wilds count)${G.fun&&r.ferry?", at least 1 wild for a ferry":""}.`);
   if(o.length===1)return act("claim",r.id,o[0]);
-  ov(`<h2>Pay for ${r.a} – ${r.b}</h2><p class="muted">${r.len} cards, worth ${PTS[r.len]} points.</p><div class="payopts">${o.map(c=>{const n=c==="wild"?0:Math.min(me.hand[c],r.len),w=r.len-n;
-    return`<button data-c="${c}"><span class="chip c-${c}"></span>${[n?n+" "+c:"",w?w+" wild":""].filter(Boolean).join(" + ")}</button>`}).join("")}</div>
+  ov(`<h2>Pay for ${r.a} – ${r.b}</h2><p class="muted">${r.len} cards, worth ${PTS[r.len]} points.</p><div class="payopts">${o.map(c=>{const cost=payFor(r,me,c);
+    return`<button data-c="${c}"><span class="chip c-${c}"></span>${Object.entries(cost).filter(([,n])=>n).map(([k,n])=>n+" "+k).join(" + ")}</button>`}).join("")}</div>
     <button class="ghost wide" id="cancelPay">Cancel</button>`);
   overlay.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{closeOv();act("claim",r.id,b.dataset.c)});$("cancelPay").onclick=closeOv});
 $("market").addEventListener("click",e=>{const el=e.target.closest("[data-i]");if(!el||el.classList.contains("disabled"))return;
