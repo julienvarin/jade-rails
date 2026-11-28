@@ -16,7 +16,7 @@ Tick **Fun mode** in the menu before starting:
 
 - **Express lines**: 6 busy routes per map take two colors, half the cards in each (wilds fill gaps).
 - **Ferries** (⚓): routes over water need at least one wild.
-- **Wrecker cards** (💥): 3 in the deck. Spend 2 on your turn to clear someone else's route. They keep the points and get their trains back, and anyone can claim it again.
+- **TNT cards** (🧨): 3 in the deck. Spend 2 on your turn to blow up someone else's route. They keep the points and get their trains back, and anyone can claim it again.
 
 ## Play online with friends
 

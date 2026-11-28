@@ -26,6 +26,19 @@ body{margin:0;color:var(--ink);font:500 15px/1.4 Fredoka,"Baloo 2","Comic Sans M
 @keyframes rise{0%{transform:translateY(6px) scale(.2);opacity:0}20%{transform:translateY(-6px) scale(1.3);opacity:1}35%{transform:translateY(-10px) scale(1)}100%{transform:translateY(-44px) scale(1);opacity:0}}
 .fx-word{font:700 34px Fredoka,system-ui,sans-serif;text-anchor:middle;fill:#ffc93c;paint-order:stroke;stroke:#7a2a9e;stroke-width:8px;stroke-linejoin:round;transform-box:fill-box;transform-origin:center;animation:word 1.5s cubic-bezier(.3,1.7,.5,1) forwards}
 @keyframes word{0%{transform:scale(0) rotate(-12deg);opacity:0}25%{transform:scale(1.25) rotate(4deg);opacity:1}40%{transform:scale(1) rotate(-2deg)}80%{opacity:1}100%{transform:scale(1.1) translateY(-20px);opacity:0}}
+.fx-fuse{stroke:#ffd43b;stroke-width:5;stroke-linecap:round;stroke-dasharray:0 2000;animation:fuse .45s linear forwards;filter:drop-shadow(0 0 4px #ff6b00)}
+@keyframes fuse{0%{stroke-dasharray:6 2000;opacity:1}100%{stroke-dasharray:6 2000;stroke-dashoffset:-400;opacity:0}}
+.fx-flash{fill:#fff;transform-box:fill-box;transform-origin:center;opacity:0;animation:flash .35s ease-out forwards}
+@keyframes flash{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(3.2)}}
+.fx-fire{fill:#ff9f1c;stroke:#ff4d00;stroke-width:4;transform-box:fill-box;transform-origin:center;opacity:0;animation:fire .7s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes fire{0%{opacity:1;transform:scale(.2);fill:#fff3a0}40%{opacity:1;transform:scale(2.3)}100%{opacity:0;transform:scale(2.9);fill:#e5484d}}
+.fx-debris{stroke:#fff;stroke-width:1;transform-box:fill-box;transform-origin:center;opacity:0;animation:debris .9s cubic-bezier(.2,.7,.4,1) forwards}
+@keyframes debris{0%{opacity:1;transform:none}100%{opacity:0;transform:translate(var(--x),calc(var(--y) + 40px)) rotate(var(--r))}}
+.fx-smoke{fill:#6b6390;transform-box:fill-box;transform-origin:center;opacity:0;animation:smoke 1.6s ease-out forwards}
+@keyframes smoke{0%{opacity:.6;transform:scale(.4)}100%{opacity:0;transform:translate(var(--x),-50px) scale(2.4)}}
+.fx-boom{fill:#ff6b00;stroke:#2b1d52;font-size:44px;animation-delay:.45s;opacity:0}
+#map.shake{animation:shake .5s cubic-bezier(.36,.07,.19,.97)}
+@keyframes shake{10%,90%{transform:translate(-2px,1px)}20%,80%{transform:translate(4px,-2px)}30%,50%,70%{transform:translate(-6px,3px)}40%,60%{transform:translate(6px,-3px)}}
 .fx-pop{transform-box:fill-box;transform-origin:center;animation:popb .8s cubic-bezier(.2,.8,.3,1) forwards}
 @keyframes popb{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--x),var(--y)) scale(.2);opacity:0}}
 .fx-path{stroke-width:11;stroke-linecap:round;stroke-dasharray:14 10;filter:drop-shadow(0 0 6px #ff4fa3);animation:march .6s linear infinite,fadeout 3.4s ease-in forwards}
@@ -360,7 +373,7 @@ const BOT_NAMES=["Mei","Kenji","Arun","Lina","Omar","Sofia","Tariq","Yuki","Noah
 const pref=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}},setPref=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 const myColor=()=>PCOL.includes(pref("jr-color"))?pref("jr-color"):PCOL[0];
 const pickColors=n=>[myColor(),...shuffle(PCOL.filter(c=>c!==myColor()))].slice(0,n); // seat 0 (you / the host) keeps its color
-const WRECKS=3,WRECK_COST=2; // fun mode: wrecker cards in the deck, and how many clear one route
+const WRECKS=3,WRECK_COST=2; // fun mode: TNT cards in the deck, and how many clear one route
 
 function useMap(id){if(MAP===MAPS[id])return;MAP=MAPS[id];({cities:CITIES,land:LAND}=MAP);
   const[lo,la,sx,sy]=MAP.proj;LL=([lon,lat])=>[(lon-lo)*sx,(la-lat)*sy];ROUTES=[];
@@ -430,7 +443,7 @@ function newGame(setup,map=MAP.id,fun=false){clearTimeout(timer);useMap(map);con
 function drawDeck(){if(!G.deck.length){G.deck=shuffle(G.discard);G.discard=[]}return G.deck.pop()||null}
 function refill(){for(let t=0;t<4;t++){for(let i=0;i<5;i++)if(!G.faceUp[i])G.faceUp[i]=drawDeck();
   if(t===3||G.faceUp.filter(c=>c==="wild"||c==="wreck").length<3)return; // wreckers count like wilds
-  log("Three wilds or wreckers face-up: market reshuffled.");G.discard.push(...G.faceUp.filter(Boolean));G.faceUp=Array(5).fill(null)}}
+  log("Three wilds or TNT face-up: market reshuffled.");G.discard.push(...G.faceUp.filter(Boolean));G.faceUp=Array(5).fill(null)}}
 const canDrawAny=second=>G.deck.length||G.discard.length||G.faceUp.some(c=>c&&(!second||c!=="wild"));
 
 function takeFace(i){const c=G.faceUp[i];if(!c||(c==="wild"&&G.drawn))return false;const p=cur();
@@ -460,11 +473,11 @@ function claim(rid,c){const r=ROUTES[rid],p=cur(),cost=r&&!G.drawn&&routeOk(r,p)
     sfx("done",0,r.len*.14+.5+i*1.4);if(!SIM)setTimeout(()=>fxTicket(t),r.len*140+500+i*1400)});
   log(`${p.name} claimed ${r.a} – ${r.b} (+${PTS[r.len]}).`);endTurn();return true}
 
-// Fun mode: spend wrecker cards to clear someone else's route. They keep the points and get the trains back; anyone may claim it again.
+// Fun mode: spend TNT cards ("wreck" in code) to clear someone else's route. They keep the points and get the trains back; anyone may claim it again.
 function wreck(rid){const r=ROUTES[rid],p=cur();if(!G.fun||!r||G.drawn||G.pending||p.hand.wreck<WRECK_COST)return false;const o=G.owner[rid];
   if(o===null||o===p.i)return false;p.hand.wreck-=WRECK_COST;G.discard.push(...Array(WRECK_COST).fill("wreck"));
-  G.owner[rid]=null;G.players[o].trains+=r.len;G.passes=0;sfx("wreck");fxWreck(r);
-  G.wrecks=(G.wrecks||0)+1;log(`${p.name} wrecked ${G.players[o].name}'s ${r.a} – ${r.b} line!`);endTurn();return true}
+  fxWreck(r,o);sfx("wreck",r.len);G.lastWreck={rid,o,at:Date.now()};G.owner[rid]=null;G.players[o].trains+=r.len;G.passes=0;
+  G.wrecks=(G.wrecks||0)+1;log(`💥 ${p.name} blew up ${G.players[o].name}'s ${r.a} – ${r.b} line!`);endTurn();return true}
 function drawTickets(){if(G.drawn||G.pending||!G.tdeck.length)return false;const p=cur();
   G.pending={p:p.i,offered:G.tdeck.splice(-3).reverse(),min:1};log(`${p.name} drew destination tickets.`);sfx("ticket");
   if(p.bot)keepTickets(chooseTickets(p,G.pending.offered,1));else{render();if(p===human())showTickets()}return true}
@@ -574,7 +587,9 @@ const SFX={
   win:t=>[523,659,784,1047].forEach((f,i)=>tone(f,t+i*.14,i===3?.8:.35,{type:"triangle",vol:.12})),
   lose:t=>[392,349,294].forEach((f,i)=>tone(f,t+i*.22,.5,{type:"triangle",vol:.1})),
   error:t=>tone(220,t,.15,{type:"square",vol:.04,to:150}),
-  wreck:t=>{noise(t,.6,{vol:.6,freq:180,q:.6});noise(t+.05,.4,{vol:.3,freq:700});tone(160,t,.5,{type:"sawtooth",vol:.06,to:50})}};
+  wreck:(t,n)=>{noise(t,.45,{vol:.12,freq:6000,q:2});                                  // fuse hiss
+    for(let i=0;i<n;i++){const b=t+.45+i*.09;noise(b,.5,{vol:.7,freq:140,q:.5});noise(b,.25,{vol:.35,freq:900,q:.7})} // one blast per car
+    tone(90,t+.45,1.2,{type:"sawtooth",vol:.09,to:28});noise(t+.6,1.4,{vol:.25,freq:80,q:.4})}};         // rumble
 function sfx(name,arg,delay=0){if(SIM||muted)return;try{AC=AC||new AudioContext();if(AC.state==="suspended")AC.resume();SFX[name](AC.currentTime+.02+delay,arg)}catch{}}
 
 // ---------- Map effects ----------
@@ -585,7 +600,14 @@ function fxClaim(r,o){const[x1,y1]=XY(r.a),[x2,y2]=XY(r.b);
   const pops=Array.from({length:10+r.len*3},(_,i)=>{const t=Math.random(),a=Math.random()*6.28,d=20+Math.random()*50;
     return`<circle class="fx-pop" cx="${x1+(x2-x1)*t}" cy="${y1+(y2-y1)*t}" r="${2+Math.random()*4}" fill="${i%3?G.players[o].color:"#ffd43b"}" stroke="#fff" stroke-width="1.5" style="--x:${Math.cos(a)*d}px;--y:${Math.sin(a)*d}px;animation-delay:${t*r.len*70}ms"/>`}).join("");
   fxAdd(segLine(r,"fx-glow",G.players[o].color)+pops+`<text class="fx-pts" x="${mx}" y="${my-14}" fill="${G.players[o].color}">+${PTS[r.len]}</text>`+(cheer?`<text class="fx-word" x="${mx}" y="${my-50}">${cheer}</text>`:""),1700)}
-function fxWreck(r){const[x1,y1]=XY(r.a),[x2,y2]=XY(r.b);fxAdd(segLine(r,"fx-glow","#ff6b00")+`<text class="fx-word" x="${(x1+x2)/2}" y="${(y1+y2)/2-20}">Boom!</text>`,1500)}
+// TNT: a fuse spark runs along the line, then each car blows up (flash, fireball, flying debris in the owner's color, smoke) and the map shakes.
+function fxWreck(r,o){if(SIM)return;const[x1,y1]=XY(r.a),[x2,y2]=XY(r.b),col=G.players[o].color,R=Math.random;let h=`<line class="fx-fuse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  for(let k=0;k<r.len;k++){const t=(k+.5)/r.len,x=x1+(x2-x1)*t,y=y1+(y2-y1)*t,d=450+k*90;
+    h+=`<circle class="fx-flash" cx="${x}" cy="${y}" r="16" style="animation-delay:${d}ms"/><circle class="fx-fire" cx="${x}" cy="${y}" r="12" style="animation-delay:${d}ms"/>`;
+    for(let i=0;i<7;i++){const a=R()*6.28,s=30+R()*60;h+=`<rect class="fx-debris" x="${x-4}" y="${y-3}" width="${5+R()*6}" height="${4+R()*4}" fill="${i%3?col:"#2b1d52"}" style="--x:${Math.cos(a)*s}px;--y:${Math.sin(a)*s-25}px;--r:${R()*900-450}deg;animation-delay:${d}ms"/>`}
+    for(let i=0;i<2;i++)h+=`<circle class="fx-smoke" cx="${x+R()*16-8}" cy="${y}" r="${9+R()*6}" style="--x:${R()*30-15}px;animation-delay:${d+150+i*120}ms"/>`}
+  fxAdd(h+`<text class="fx-word fx-boom" x="${(x1+x2)/2}" y="${(y1+y2)/2-30}">BOOM!</text>`,2600);
+  const m=$("map");setTimeout(()=>{m.classList.remove("shake");void m.getBoundingClientRect();m.classList.add("shake")},450)}
 function ownedPath(p,a,b){const prev={[a]:null},q=[a];
   while(q.length){const c=q.shift();if(c===b)break;for(const r of ADJ[c])if(G.owner[r.id]===p.i){const n=r.a===c?r.b:r.a;if(!(n in prev)){prev[n]=r;q.push(n)}}}
   const out=[];for(let c=b;prev[c];){const r=prev[c];out.push(r);c=r.a===c?r.b:r.a}return out}
@@ -674,6 +696,7 @@ async function joinRoom(code,name){await loadPeer();leaveNet();const peer=new Pe
 function receive(g,me){const prev=NET.live?G:null,myDone=()=>human().tickets.filter(t=>connected(human(),TICKETS[t].a,TICKETS[t].b));
   const before=prev?myDone():[];ME=me;useMap(g.map);G=g;NET.live=true;if(!prev){clearTimeout(timer);ticketsOpen=false;closeOv()}
   const lc=G.lastClaim;if(lc&&lc.at!==NET.lastAt){NET.lastAt=lc.at;if(prev){lc.at=Date.now();const r=ROUTES[lc.rid];fxClaim(r,G.owner[r.id]);sfx("claim",r.len)}}
+  const lw=G.lastWreck;if(lw&&lw.at!==NET.lastWreckAt){NET.lastWreckAt=lw.at;if(prev){const r=ROUTES[lw.rid];fxWreck(r,lw.o);sfx("wreck",r.len)}}
   render();if(!prev)return G.pending?.p===ME&&showTickets();
   myDone().filter(t=>!before.includes(t)).forEach((t,i)=>setTimeout(()=>{sfx("done");fxTicket(t)},1200+i*1400));
   if(G.cur===ME&&prev.cur!==ME&&!G.over)sfx("turn",0,.6);
@@ -689,7 +712,7 @@ function ov(html){overlay.innerHTML=`<div class="modal"><div class="grip" title=
   m.firstChild.onpointerdown=e=>{e.preventDefault();const sx=e.clientX-dragXY[0],sy=e.clientY-dragXY[1];
     const mv=ev=>{dragXY=[ev.clientX-sx,ev.clientY-sy];place()},up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up)};
     addEventListener("pointermove",mv);addEventListener("pointerup",up)}}
-const card=(c,inner)=>(c==="wreck"?`<span class="boom">💥</span>`:`<svg class="ic" viewBox="0 0 64 36"><use href="#${c==="wild"?"loco":"car"}"/></svg>`)+(inner||"");
+const card=(c,inner)=>(c==="wreck"?`<span class="boom">🧨</span>`:`<svg class="ic" viewBox="0 0 64 36"><use href="#${c==="wild"?"loco":"car"}"/></svg>`)+(inner||"");
 // destination ticket: mini map with both cities and a dashed line between them
 function ticketHTML(t,cls){const T=TICKETS[t],[x1,y1]=XY(T.a),[x2,y2]=XY(T.b);
   return`<div class="ticket ${cls}${T.long?" long":""}" data-t="${t}"><svg class="mm" viewBox="0 0 ${W} ${H}"><use href="#mini"/>
@@ -747,7 +770,7 @@ function render(){if(SIM||!G)return;const me=human(),myTurn=cur()===me&&!G.over&
   $("players").innerHTML=G.players.map(p=>`<div class="player ${p===cur()&&!G.over?"active":""}" style="--pc:${p.color}"><span class="dot"></span>
     <div class="pname">${p.name}<div class="sub">${p.bot?LEVELS[p.level]+" bot":p===me?"You":"Online"}</div></div>
     <div class="stats"><span class="st" title="Trains left"><svg viewBox="0 0 64 36"><use href="#loco"/></svg>${p.trains}</span><span class="st" title="Cards in hand"><span class="mc">${cardCount(p)}</span></span><span class="st" title="Destination tickets"><svg viewBox="0 0 24 16"><use href="#tix"/></svg>${p.tickets.length}</span><span class="st" title="Longest route"><svg class="trk" viewBox="0 0 24 24"><use href="#track"/></svg>${longest(p)}</span></div><div class="score">${p.score}</div></div>`).join("");
-  $("market").innerHTML=G.faceUp.map((c,i)=>c?`<div class="tcard c-${c} ${!myTurn||(c==="wild"&&G.drawn)?"disabled":""}" data-i="${i}" title="${c}">${card(c,c==="wild"?`<span class="lbl">Wild</span>`:c==="wreck"?`<span class="lbl">Wrecker</span>`:"")}</div>`:`<div class="tcard empty"></div>`).join("")+
+  $("market").innerHTML=G.faceUp.map((c,i)=>c?`<div class="tcard c-${c} ${!myTurn||(c==="wild"&&G.drawn)?"disabled":""}" data-i="${i}" title="${c}">${card(c,c==="wild"?`<span class="lbl">Wild</span>`:c==="wreck"?`<span class="lbl">TNT</span>`:"")}</div>`:`<div class="tcard empty"></div>`).join("")+
     `<div class="tcard deck ${!myTurn||!(G.deck.length||G.discard.length)?"disabled":""}" data-i="deck" title="Draw from deck"><small>Deck</small>${G.deck.length+G.discard.length}</div>`;
   $("ticketBtn").disabled=!myTurn||G.drawn>0||!G.tdeck.length;
   $("hand").innerHTML=[...COLORS,"wild",...(G.fun?["wreck"]:[])].map(c=>`<div class="tcard c-${c} ${me.hand[c]?"":"zero"}" title="${c}">${card(c,`<span class="n">${me.hand[c]}</span>`)}</div>`).join("");
@@ -785,7 +808,7 @@ function showSetup(){const sv=loadSave();
     <div class="maps">${Object.values(MAPS).map(m=>`<label class="mapopt"><input type="radio" name="mp" value="${m.id}" ${m===MAP?"checked":""}>${thumb(m)}${m.name}</label>`).join("")}</div>
     <div class="row"><input id="nm" maxlength="12" aria-label="Your name" style="flex:1;min-width:0">${PCOL.map(c=>`<input type="radio" name="pc" class="sw" value="${c}" style="--c:${c}" aria-label="Your color" ${c===myColor()?"checked":""}>`).join("")}</div>
     ${botCtl(false)}
-    <div class="row"><label for="fun" title="Two-color lines, ⚓ ferries need a wild, 💥 ${WRECK_COST} wreckers clear a route">Fun mode ⚓💥</label><input type="checkbox" id="fun"></div>
+    <div class="row"><label for="fun" title="Two-color lines, ⚓ ferries need a wild, 🧨 ${WRECK_COST} TNT blow up a route">Fun mode ⚓🧨</label><input type="checkbox" id="fun"></div>
     <button class="primary wide" id="startBtn">Start game</button>
     <div class="row" style="margin:12px 0 0"><button class="ghost" id="hostBtn">Host online</button><input id="code" placeholder="Code" maxlength="4" value="${ROOM}" aria-label="Room code" style="flex:1;min-width:0;text-transform:uppercase"><button class="ghost" id="joinBtn">Join</button></div>`);
   if(sv)$("resumeBtn").onclick=()=>{leaveNet();resume(sv)};
@@ -808,9 +831,9 @@ $("map").addEventListener("click",e=>{if(panMoved)return;const g=e.target.closes
   if(G.over||cur()!==me||G.pending)return nope("Wait for your turn.");
   if(G.drawn)return nope("You already drew a card: draw one more.");
   const o0=G.owner[r.id];
-  if(G.fun&&o0!==null&&o0!==me.i){if(me.hand.wreck<WRECK_COST)return nope(`Collect ${WRECK_COST} wrecker cards to clear someone's route.`);
-    ov(`<h2>Wreck ${r.a} – ${r.b}?</h2><p class="muted">Uses ${WRECK_COST} wrecker cards. ${G.players[o0].name} keeps the points and gets the trains back.</p>
-      <div class="row"><button class="ghost wide" id="cancelPay">Cancel</button><button class="primary wide" id="wreckBtn">💥 Wreck it</button></div>`);
+  if(G.fun&&o0!==null&&o0!==me.i){if(me.hand.wreck<WRECK_COST)return nope(`Collect ${WRECK_COST} TNT cards to blow up someone's route.`);
+    ov(`<h2>Blow up ${r.a} – ${r.b}?</h2><p class="muted">Uses ${WRECK_COST} TNT cards. ${G.players[o0].name} keeps the points and gets the trains back.</p>
+      <div class="row"><button class="ghost wide" id="cancelPay">Cancel</button><button class="primary wide" id="wreckBtn">🧨 Blow it up</button></div>`);
     $("wreckBtn").onclick=()=>{closeOv();act("wreck",r.id)};$("cancelPay").onclick=closeOv;return}
   if(!free(r,me))return nope("That route isn't available.");
   if(me.trains<r.len)return nope("Not enough trains left.");
