@@ -584,8 +584,10 @@ function fxTicket(t){const T=TICKETS[t];
 
 // ---------- Map zoom (trackpad scroll / pinch / wheel) and drag to pan ----------
 const svgEl=$("map");let VB=[0,0,W,H],panMoved=false;
-function setVB(x,y,w){const h=w*H/W;VB=[Math.min(Math.max(0,x),W-w),Math.min(Math.max(0,y),H-h),w,h];svgEl.setAttribute("viewBox",VB.join(" "))}
-function zoomAt(cx,cy,f){const nw=Math.min(W,Math.max(W/6,VB[2]*f));f=nw/VB[2];
+// Zoom out to 125% and pan 12% past the edges, so the map visibly moves; the board can never leave the view.
+const clampV=(v,w,S)=>Math.min(Math.max(Math.min(0,S-w)-S*.12,v),Math.max(0,S-w)+S*.12);
+function setVB(x,y,w){const h=w*H/W;VB=[clampV(x,w,W),clampV(y,h,H),w,h];svgEl.setAttribute("viewBox",VB.join(" "))}
+function zoomAt(cx,cy,f){const nw=Math.min(W*1.25,Math.max(W/6,VB[2]*f));f=nw/VB[2];
   const p=new DOMPoint(cx,cy).matrixTransform(svgEl.getScreenCTM().inverse());setVB(p.x-(p.x-VB[0])*f,p.y-(p.y-VB[1])*f,nw)}
 svgEl.addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(e.deltaY*(e.ctrlKey?.01:.0025)))},{passive:false});
 const ptrs=new Map();let pinch=null,start=null;
