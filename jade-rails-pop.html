@@ -173,7 +173,7 @@ tr:nth-child(2) td{background:#fff3c4}
     </div>
   </div>
   <aside class="side">
-    <div class="card"><div class="titlebar"><b>Jade Rails</b><span><button id="muteBtn" class="ghost" title="Sound on/off"></button> <button id="newBtn" class="ghost">New game</button></span></div><div id="players"></div></div>
+    <div class="card"><div class="titlebar"><b>Jade Rails</b><span><button id="carsBtn" class="ghost" title="Train cars: 3D or seen from above"></button> <button id="muteBtn" class="ghost" title="Sound on/off"></button> <button id="newBtn" class="ghost">New game</button></span></div><div id="players"></div></div>
     <div class="card"><h3>Market</h3><div id="market" class="market"></div><button id="ticketBtn" class="primary wide">Draw destination tickets</button></div>
     <div class="card logcard"><h3>Log</h3><div id="log" class="log"></div></div>
   </aside>
@@ -182,6 +182,8 @@ tr:nth-child(2) td{background:#fff3c4}
 <symbol id="car" viewBox="0 0 64 36"><rect x="5" y="5" width="54" height="3" rx="1.5" fill="currentColor"/><rect x="3" y="8" width="58" height="18" rx="3" fill="currentColor"/>
 <g fill="#00000033"><rect x="8" y="12" width="9" height="7" rx="1.5"/><rect x="21" y="12" width="9" height="7" rx="1.5"/><rect x="34" y="12" width="9" height="7" rx="1.5"/><rect x="47" y="12" width="9" height="7" rx="1.5"/></g>
 <rect x="0" y="22" width="64" height="2" fill="currentColor"/><g fill="currentColor"><circle cx="13" cy="29" r="4.5"/><circle cx="24" cy="29" r="4.5"/><circle cx="40" cy="29" r="4.5"/><circle cx="51" cy="29" r="4.5"/></g></symbol>
+<symbol id="fcar" viewBox="0 0 64 36"><rect x="3" y="5" width="58" height="26" rx="6" fill="currentColor" stroke="#2b1d52" stroke-width="3"/><rect x="11" y="12" width="42" height="12" rx="4" fill="#fff" opacity=".3"/></symbol>
+<symbol id="floco" viewBox="0 0 64 36"><path d="M3 11a6 6 0 0 1 6-6h38c8 0 14 6 14 13s-6 13-14 13H9a6 6 0 0 1-6-6z" fill="currentColor" stroke="#2b1d52" stroke-width="3"/><rect x="9" y="11" width="16" height="14" rx="3" fill="#00000033"/><circle cx="46" cy="18" r="5" fill="#fff" opacity=".45"/></symbol>
 <symbol id="tix" viewBox="0 0 24 16"><path d="M2 1h20v4a3 3 0 0 0 0 6v4H2v-4a3 3 0 0 0 0-6z" fill="#ffc93c" stroke="#2b1d52" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 2v12" stroke="#2b1d52" stroke-width="1.3" stroke-dasharray="2 1.6"/></symbol><symbol id="track" viewBox="0 0 24 24"><g stroke="#2b1d52" stroke-width="2" stroke-linecap="round"><path d="M7 7h10M6 12h12M4.5 17h15" stroke="#a0673a" stroke-width="2.6"/><path d="M9 3 5 21M15 3l4 18"/></g></symbol><symbol id="loco" viewBox="0 0 64 36"><g fill="currentColor"><rect x="9" y="3" width="7" height="10" rx="1"/><rect x="6" y="1" width="13" height="3" rx="1"/><rect x="5" y="11" width="36" height="15" rx="6"/><circle cx="27" cy="11" r="3.5"/>
 <rect x="39" y="4" width="20" height="22" rx="2"/><rect x="37" y="2" width="24" height="3" rx="1"/><path d="M5 22 L0 32 L10 32 Z"/><circle cx="17" cy="28" r="6"/><circle cx="31" cy="28" r="6"/><circle cx="51" cy="30" r="4"/></g>
 <rect x="44" y="8" width="11" height="8" rx="1.5" fill="#00000033"/><rect x="12" y="27" width="22" height="2" fill="#00000040"/></symbol></defs></svg>
@@ -691,7 +693,7 @@ function routeSVG(r){const[x1,y1]=XY(r.a),[x2,y2]=XY(r.b),dx=x2-x1,dy=y2-y1,d=Ma
     `<line x1="${x1+ox}" y1="${y1+oy}" x2="${x2+ox}" y2="${y2+oy}" stroke="transparent" stroke-width="14"/>`;
   for(let k=0;k<r.len;k++){const t=pad+seg*(k+.5),tr=`translate(${(x1+ox+ux*t).toFixed(1)} ${(y1+oy+uy*t).toFixed(1)}) rotate(${ang})`;
     const slot=`<rect x="${(-cl/2).toFixed(1)}" y="-4" width="${cl.toFixed(1)}" height="8" rx="4" fill="${HEX[r.color]}" stroke="#2b1d52" stroke-width="1.6"${o!==null?' opacity=".35"':""}/>`;
-    s+=`<g transform="${tr}">${slot}${o===null?"":`<g class="${fresh?"fresh":""}" style="color:${PCOL[o]};animation-delay:${k*70}ms"><use href="#${k===0?"loco":"car"}" x="${(-cl/2).toFixed(1)}" y="${(-h/2-2).toFixed(1)}" width="${cl.toFixed(1)}" height="${h.toFixed(1)}" preserveAspectRatio="none" filter="url(#carshadow)"/></g>`}</g>`}
+    s+=`<g transform="${tr}">${slot}${o===null?"":`<g class="${fresh?"fresh":""}" style="color:${PCOL[o]};animation-delay:${k*70}ms"><use href="#${flatCars?"f":""}${k===0?"loco":"car"}" x="${(-cl/2).toFixed(1)}" y="${(-h/2-2).toFixed(1)}" width="${cl.toFixed(1)}" height="${h.toFixed(1)}" preserveAspectRatio="none" filter="url(#carshadow)"/></g>`}</g>`}
   return s+"</g>"}
 
 function render(){if(SIM||!G)return;const me=human(),myTurn=cur()===me&&!G.over&&!G.pending;
@@ -768,6 +770,9 @@ $("market").addEventListener("click",e=>{const el=e.target.closest("[data-i]");i
   el.dataset.i==="deck"?act("takeDeck"):act("takeFace",+el.dataset.i)});
 $("ticketBtn").onclick=()=>act("drawTickets");
 $("newBtn").onclick=showSetup;
+let flatCars=false;try{flatCars=localStorage.getItem("jr-cars")==="2d"}catch{}
+const carsLabel=()=>$("carsBtn").textContent=flatCars?"2D":"3D";carsLabel();
+$("carsBtn").onclick=()=>{flatCars=!flatCars;try{localStorage.setItem("jr-cars",flatCars?"2d":"3d")}catch{}carsLabel();$("routes").innerHTML=ROUTES.map(routeSVG).join("")};
 const muteLabel=()=>$("muteBtn").textContent=muted?"🔇":"🔊";muteLabel();
 $("muteBtn").onclick=()=>{muted=!muted;try{localStorage.setItem("jr-muted",muted?"1":"0")}catch{}muteLabel();sfx("card")};
 $("tickets").addEventListener("mouseover",e=>{const t=e.target.closest("[data-t]");hl(t?+t.dataset.t:null)});
