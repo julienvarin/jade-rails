@@ -121,6 +121,16 @@ button:disabled{opacity:.45;cursor:default}
 .ticket.big:hover{transform:scale(1.02)}
 .ticket.big.sel{opacity:1;border-color:#ff4fa3;box-shadow:0 4px 0 #ff4fa355;animation:pulse-in .35s cubic-bezier(.3,1.7,.5,1)}
 .muted{color:var(--muted);margin:0 0 14px}
+.modal:has(.maps){max-width:380px}
+.maps{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
+.mapopt{cursor:pointer;text-align:center;font-size:11px;font-weight:600;line-height:1.1}
+.mapopt input{position:absolute;opacity:0;pointer-events:none}
+.mapopt svg{display:block;width:100%;aspect-ratio:1024/832;box-sizing:border-box;border-radius:10px;border:3px solid var(--line);margin-bottom:3px;transition:transform .2s cubic-bezier(.3,1.8,.5,1)}
+.mapopt:hover svg{transform:scale(1.07)}
+.mapopt input:checked+svg{border-color:var(--accent)}
+.mapopt input:focus-visible+svg{outline:3px solid #b06cff}
+.sw{appearance:none;flex:none;width:26px;height:26px;padding:0;margin:0;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 2px var(--line);cursor:pointer}
+.sw:checked{box-shadow:0 0 0 3px var(--ink)}
 .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;z-index:10;pointer-events:none}
 .hidden{display:none}
 .modal{background:#fff;border-radius:30px;padding:0 22px 22px;max-width:460px;width:100%;border:5px solid #fff;box-shadow:0 10px 0 #3d2aa0,0 24px 60px #2a1a7a88;max-height:90vh;overflow:auto;pointer-events:auto;animation:modal-in .45s cubic-bezier(.3,1.6,.5,1)}
@@ -343,9 +353,13 @@ const XY=c=>LL(CITIES[c]);
 const COLORS=["red","orange","yellow","green","blue","purple","black","white"];
 const HEX={red:"#e5484d",orange:"#f76b15",yellow:"#f2c200",green:"#30a46c",blue:"#3e7bfa",purple:"#8e4ec6",black:"#2f3136",white:"#f7f7f5",gray:"#b9bfc8"};
 const PTS=[0,1,2,4,7,10,15];
-const PCOL=["#12a594","#d6409f","#a1662f","#5b5bd6"];
+// Player colors: all far apart from each other, so any pick of them reads clearly.
+const PCOL=["#12a594","#d6409f","#a1662f","#5b5bd6","#7f8c0d"];
 const LEVELS=["Easy","Medium","Hard"];
-const BOT_NAMES=["Mei","Kenji","Arun"];
+const BOT_NAMES=["Mei","Kenji","Arun","Lina","Omar","Sofia","Tariq","Yuki","Noah","Amara","Diego","Ingrid","Kofi","Leila","Mateo","Nadia","Ravi","Sana","Tomas","Zara","Hugo","Ines","Jun","Elif"];
+const pref=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}},setPref=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+const myColor=()=>PCOL.includes(pref("jr-color"))?pref("jr-color"):PCOL[0];
+const pickColors=n=>[myColor(),...shuffle(PCOL.filter(c=>c!==myColor()))].slice(0,n); // seat 0 (you / the host) keeps its color
 const WRECKS=6,WRECK_COST=2; // fun mode: wrecker cards in the deck, and how many clear one route
 
 function useMap(id){if(MAP===MAPS[id])return;MAP=MAPS[id];({cities:CITIES,land:LAND}=MAP);
@@ -400,8 +414,8 @@ const human=()=>G.players[ME];
 function log(m){G.log.unshift(m);if(G.log.length>80)G.log.pop()}
 
 // ---------- Rules ----------
-function newGame(setup,map=MAP.id,fun=false){clearTimeout(timer);useMap(map);
-  G={map,fun,players:setup.map((s,i)=>({...s,i,color:PCOL[i],hand:Object.fromEntries([...COLORS,"wild","wreck"].map(c=>[c,0])),trains:45,tickets:[],score:0})),
+function newGame(setup,map=MAP.id,fun=false){clearTimeout(timer);useMap(map);const cols=pickColors(setup.length);
+  G={map,fun,players:setup.map((s,i)=>({...s,i,color:cols[i],hand:Object.fromEntries([...COLORS,"wild","wreck"].map(c=>[c,0])),trains:45,tickets:[],score:0})),
     deck:shuffle([...COLORS.flatMap(c=>Array(12).fill(c)),...Array(14).fill("wild"),...Array(fun?WRECKS:0).fill("wreck")]),discard:[],faceUp:Array(5).fill(null),
     tdeck:shuffle(TICKETS.map((_,i)=>i).filter(i=>!TICKETS[i].long)),ldeck:shuffle(TICKETS.map((_,i)=>i).filter(i=>TICKETS[i].long)),owner:ROUTES.map(()=>null),cur:0,drawn:0,finalLeft:-1,passes:0,log:[],over:false,pending:null};
   for(const p of G.players)for(let k=0;k<4;k++)p.hand[drawDeck()]++;
@@ -569,8 +583,8 @@ const segLine=(r,cls,col)=>{const[x1,y1]=XY(r.a),[x2,y2]=XY(r.b);return`<line cl
 function fxClaim(r,o){const[x1,y1]=XY(r.a),[x2,y2]=XY(r.b);
   const mx=(x1+x2)/2,my=(y1+y2)/2,cheer=["","","","Nice!","Great!","Awesome!","Spectacular!"][r.len]||"Spectacular!";
   const pops=Array.from({length:10+r.len*3},(_,i)=>{const t=Math.random(),a=Math.random()*6.28,d=20+Math.random()*50;
-    return`<circle class="fx-pop" cx="${x1+(x2-x1)*t}" cy="${y1+(y2-y1)*t}" r="${2+Math.random()*4}" fill="${i%3?PCOL[o]:"#ffd43b"}" stroke="#fff" stroke-width="1.5" style="--x:${Math.cos(a)*d}px;--y:${Math.sin(a)*d}px;animation-delay:${t*r.len*70}ms"/>`}).join("");
-  fxAdd(segLine(r,"fx-glow",PCOL[o])+pops+`<text class="fx-pts" x="${mx}" y="${my-14}" fill="${PCOL[o]}">+${PTS[r.len]}</text>`+(cheer?`<text class="fx-word" x="${mx}" y="${my-50}">${cheer}</text>`:""),1700)}
+    return`<circle class="fx-pop" cx="${x1+(x2-x1)*t}" cy="${y1+(y2-y1)*t}" r="${2+Math.random()*4}" fill="${i%3?G.players[o].color:"#ffd43b"}" stroke="#fff" stroke-width="1.5" style="--x:${Math.cos(a)*d}px;--y:${Math.sin(a)*d}px;animation-delay:${t*r.len*70}ms"/>`}).join("");
+  fxAdd(segLine(r,"fx-glow",G.players[o].color)+pops+`<text class="fx-pts" x="${mx}" y="${my-14}" fill="${G.players[o].color}">+${PTS[r.len]}</text>`+(cheer?`<text class="fx-word" x="${mx}" y="${my-50}">${cheer}</text>`:""),1700)}
 function fxWreck(r){const[x1,y1]=XY(r.a),[x2,y2]=XY(r.b);fxAdd(segLine(r,"fx-glow","#ff6b00")+`<text class="fx-word" x="${(x1+x2)/2}" y="${(y1+y2)/2-20}">Boom!</text>`,1500)}
 function ownedPath(p,a,b){const prev={[a]:null},q=[a];
   while(q.length){const c=q.shift();if(c===b)break;for(const r of ADJ[c])if(G.owner[r.id]===p.i){const n=r.a===c?r.b:r.a;if(!(n in prev)){prev[n]=r;q.push(n)}}}
@@ -630,9 +644,9 @@ async function hostRoom(name,map,fun){await loadPeer();leaveNet();
       <div class="row"><input readonly value="${link}" style="flex:1;min-width:0"><button class="ghost" id="copyBtn">Copy link</button></div>
       <h3>Players</h3><div id="lobbyList" style="margin-bottom:12px"></div>
       <div class="row"><label for="mp">Map</label><select id="mp">${Object.values(MAPS).map(m=>`<option value="${m.id}" ${m.id===map?"selected":""}>${m.name}</option>`).join("")}</select></div>
-      <h3>Add bots</h3>${botRows(false)}<button class="primary wide" id="goBtn">Start game</button>`);
+      ${botCtl(true)}<button class="primary wide" id="goBtn">Start game</button>`);
     lobbyUpdate();$("copyBtn").onclick=()=>navigator.clipboard.writeText(link).then(()=>toast("Link copied"));
-    $("goBtn").onclick=()=>{const guests=[...NET.conns.keys()],bots=pickBots();
+    $("goBtn").onclick=()=>{const guests=[...NET.conns.keys()],bots=pickBots(name);
       if(!guests.length&&!bots.length)return toast("Wait for a friend to join, or add a bot.");if(guests.length+bots.length>3)return toast("4 players max.");
       guests.forEach((c,i)=>NET.conns.set(c,i+1));NET.started=true;closeOv();ME=0;
       newGame([{name,bot:false},...guests.map(c=>({name:c.nm,bot:false})),...bots],$("mp").value,fun)}});
@@ -722,7 +736,7 @@ function routeSVG(r){const[x1,y1]=XY(r.a),[x2,y2]=XY(r.b),dx=x2-x1,dy=y2-y1,d=Ma
     `<line x1="${x1+ox}" y1="${y1+oy}" x2="${x2+ox}" y2="${y2+oy}" stroke="transparent" stroke-width="14"/>`;
   for(let k=0;k<r.len;k++){const t=pad+seg*(k+.5),tr=`translate(${(x1+ox+ux*t).toFixed(1)} ${(y1+oy+uy*t).toFixed(1)}) rotate(${ang})`;
     const slot=`<rect x="${(-cl/2).toFixed(1)}" y="-4" width="${cl.toFixed(1)}" height="8" rx="4" fill="${HEX[G?.fun&&r.c2&&k%2?r.c2:r.color]}" stroke="#2b1d52" stroke-width="1.6"${o!==null?' opacity=".35"':""}/>`;
-    s+=`<g transform="${tr}">${slot}${o===null?"":`<g class="${fresh?"fresh":""}" style="color:${PCOL[o]};animation-delay:${k*70}ms"><use href="#${flatCars?"f":""}${k===0?"loco":"car"}" x="${(-cl/2).toFixed(1)}" y="${(-h/2-2).toFixed(1)}" width="${cl.toFixed(1)}" height="${h.toFixed(1)}" preserveAspectRatio="none" filter="url(#carshadow)"/></g>`}</g>`}
+    s+=`<g transform="${tr}">${slot}${o===null?"":`<g class="${fresh?"fresh":""}" style="color:${G.players[o].color};animation-delay:${k*70}ms"><use href="#${flatCars?"f":""}${k===0?"loco":"car"}" x="${(-cl/2).toFixed(1)}" y="${(-h/2-2).toFixed(1)}" width="${cl.toFixed(1)}" height="${h.toFixed(1)}" preserveAspectRatio="none" filter="url(#carshadow)"/></g>`}</g>`}
   if(G?.fun&&r.ferry&&o===null)s+=`<text x="${(x1+x2)/2+ox}" y="${(y1+y2)/2+oy+6}" text-anchor="middle" font-size="17" style="paint-order:stroke;stroke:#fff;stroke-width:4px">⚓</text>`;
   return s+"</g>"}
 
@@ -760,31 +774,34 @@ function showEnd(){const R=G.results;
       <td>+${r.plus} / −${r.minus}</td><td>${r.long}${r.bonus?" (+10)":""}</td><td><b>${r.total}</b></td></tr>`).join("")}</table>
     <div class="row"><button class="ghost wide" id="viewBtn">View board</button><button class="primary wide" id="againBtn">New game</button></div>`);
   $("viewBtn").onclick=closeOv;$("againBtn").onclick=showSetup}
+// Map thumbnails for the setup panel, drawn once from each map's coastlines (every 3rd point is plenty at this size).
+const thumb=m=>m.thumb??=(()=>{const[lo,la,sx,sy]=m.proj,P=([x,y])=>((x-lo)*sx).toFixed(0)+","+((la-y)*sy).toFixed(0);
+  return`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect width="${W}" height="${H}" fill="#a3daf3"/><g fill="#c9f2b0" stroke="#2b1d52" stroke-width="12" stroke-linejoin="round">${m.land.map(p=>`<polygon points="${p.filter((_,i)=>i%3===0).map(P).join(" ")}"/>`).join("")}</g></svg>`})();
+const mapVal=()=>overlay.querySelector("[name=mp]:checked")?.value||MAP.id;
 function showSetup(){const sv=loadSave();
   ov(`<h2>Jade Rails Pop</h2>
-    ${sv?`<button class="primary wide" id="resumeBtn" style="margin-bottom:6px">Resume saved game</button>
-    <p class="sub" style="text-align:center;margin:0 0 14px">${sv.players.map(p=>`${p.name} ${p.score}`).join(" · ")} · ${sv.players[0].trains} trains left</p>
-    <h3>Or start a new game</h3>`:""}
-    <div class="row"><label for="mp">Map</label><select id="mp">${Object.values(MAPS).map(m=>`<option value="${m.id}" ${m===MAP?"selected":""}>${m.name}</option>`).join("")}</select></div>
-    <div class="row"><label for="nm">Your name</label><input id="nm" value="You" maxlength="12"></div>
-    ${botRows(true)}
-    <div class="row"><label for="fun">Fun mode <span class="sub">two-color lines, ⚓ ferries need a wild, 💥 ${WRECK_COST} wreckers clear a route</span></label><input type="checkbox" id="fun"></div>
+    ${sv?`<button class="primary wide" id="resumeBtn">Resume game</button>
+    <p class="sub" style="text-align:center;margin:4px 0 12px">${sv.players.map(p=>`${p.name} ${p.score}`).join(" · ")}</p>`:""}
+    <div class="maps">${Object.values(MAPS).map(m=>`<label class="mapopt"><input type="radio" name="mp" value="${m.id}" ${m===MAP?"checked":""}>${thumb(m)}${m.name}</label>`).join("")}</div>
+    <div class="row"><input id="nm" maxlength="12" aria-label="Your name" style="flex:1;min-width:0">${PCOL.map(c=>`<input type="radio" name="pc" class="sw" value="${c}" style="--c:${c}" aria-label="Your color" ${c===myColor()?"checked":""}>`).join("")}</div>
+    ${botCtl(false)}
+    <div class="row"><label for="fun" title="Two-color lines, ⚓ ferries need a wild, 💥 ${WRECK_COST} wreckers clear a route">Fun mode ⚓💥</label><input type="checkbox" id="fun"></div>
     <button class="primary wide" id="startBtn">Start game</button>
-    <h3 style="margin-top:16px">Play online with friends</h3>
-    <div class="row"><button class="ghost wide" id="hostBtn">Host a room</button></div>
-    <div class="row"><input id="code" placeholder="Room code" maxlength="4" value="${ROOM}" style="flex:1;text-transform:uppercase"><button class="ghost" id="joinBtn">Join</button></div>`);
+    <div class="row" style="margin:12px 0 0"><button class="ghost" id="hostBtn">Host online</button><input id="code" placeholder="Code" maxlength="4" value="${ROOM}" aria-label="Room code" style="flex:1;min-width:0;text-transform:uppercase"><button class="ghost" id="joinBtn">Join</button></div>`);
   if(sv)$("resumeBtn").onclick=()=>{leaveNet();resume(sv)};
-  const myName=()=>{const n=clean($("nm").value);try{localStorage.setItem("jr-name",n)}catch{}return n};
-  $("nm").value=(()=>{try{return localStorage.getItem("jr-name")}catch{}})()||"You";
-  try{$("fun").checked=localStorage.getItem("jr-fun")==="1"}catch{}
-  const fun=()=>{const f=$("fun").checked;try{localStorage.setItem("jr-fun",f?"1":"0")}catch{}return f};
-  $("startBtn").onclick=()=>{const bots=pickBots();
-    if(!bots.length)return toast("Pick at least one opponent.");leaveNet();closeOv();newGame([{name:myName(),bot:false},...bots],$("mp").value,fun())};
+  const myName=()=>{const n=clean($("nm").value);setPref("jr-name",n);return n};
+  $("nm").value=pref("jr-name","You");
+  $("startBtn").onclick=()=>{const me=myName();setPref("jr-bots",$("nb").value);leaveNet();closeOv();newGame([{name:me,bot:false},...pickBots(me)],mapVal(),fun())};
+  $("fun").checked=pref("jr-fun")==="1";
+  const fun=()=>{const f=$("fun").checked;setPref("jr-fun",f?"1":"0");return f};
   const online=f=>()=>{const n=myName();if(n==="You")return toast("Type your name first.");f(n)};
-  $("hostBtn").onclick=online(n=>hostRoom(n,$("mp").value,fun()));
+  $("hostBtn").onclick=online(n=>hostRoom(n,mapVal(),fun()));
   $("joinBtn").onclick=online(n=>{const c=$("code").value.trim().toUpperCase();c.length===4?joinRoom(c,n):toast("Enter the 4-letter room code.")})}
-const botRows=on=>BOT_NAMES.map((n,i)=>`<div class="row"><label for="b${i}">${n}</label><select id="b${i}"><option value="-1">Not playing</option>${LEVELS.map((l,j)=>`<option value="${j}" ${on&&j===1?"selected":""}>${l}</option>`).join("")}</select></div>`).join("");
-const pickBots=()=>BOT_NAMES.map((n,i)=>({name:n,bot:true,level:+$("b"+i).value})).filter(b=>b.level>=0);
+// Solo: "Players" counts you (2–4). Host lobby: "Bots" fills seats next to friends (0–3).
+const botCtl=host=>`<div class="row"><label for="nb">${host?"Bots":"Players"}</label><select id="nb">${(host?[0,1,2,3]:[1,2,3]).map(n=>`<option value="${n}" ${n==(host?0:pref("jr-bots",2))?"selected":""}>${host?n:n+1}</option>`).join("")}</select>
+  <label for="lv">Level</label><select id="lv">${LEVELS.map((l,j)=>`<option value="${j}" ${j==pref("jr-level",1)?"selected":""}>${l}</option>`).join("")}</select></div>`;
+const pickBots=me=>{const n=+$("nb").value,level=+$("lv").value;setPref("jr-level",level);
+  return shuffle(BOT_NAMES.filter(x=>x!==me)).slice(0,n).map(name=>({name,bot:true,level}))};
 const clean=s=>String(s||"").replace(/[<>&"']/g,"").trim().slice(0,12)||"You"; // names from other players end up in innerHTML
 
 $("map").addEventListener("click",e=>{if(panMoved)return;const g=e.target.closest("[data-rid]");if(!g||!G)return;const r=ROUTES[+g.dataset.rid],me=human();
@@ -817,7 +834,7 @@ $("tickets").addEventListener("mouseover",e=>{const t=e.target.closest("[data-t]
 $("tickets").addEventListener("mouseleave",()=>hl(null));
 // Picking a map in a menu shows it right away. The game in memory stays in the save, so Resume still works.
 function previewMap(id){clearTimeout(timer);G=null;useMap(id);$("routes").innerHTML=ROUTES.map(routeSVG).join("")}
-overlay.addEventListener("change",e=>{if(e.target.id==="mp")previewMap(e.target.value)});
+overlay.addEventListener("change",e=>{if(e.target.id==="mp"||e.target.name==="mp")previewMap(e.target.value);if(e.target.name==="pc")setPref("jr-color",e.target.value)});
 useMap(loadSave()?.map||"asia");$("routes").innerHTML=ROUTES.map(routeSVG).join("");showSetup();
 </script>
 </body>
