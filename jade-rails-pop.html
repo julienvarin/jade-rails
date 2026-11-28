@@ -115,7 +115,8 @@ button:disabled{opacity:.45;cursor:default}
 .ltag{display:block;font-size:12px;font-weight:600;color:#d9480f;margin-bottom:1px}
 .ticket.done{background:#e3fbec;border-color:#51cf66}
 .ticket.done b{background:var(--go)}
-.ticket.big{font-size:15px;padding:10px 12px;cursor:pointer;display:flex;justify-content:space-between;margin-bottom:10px;opacity:.55}
+.ticket.big{font-size:15px;padding:6px 10px;cursor:pointer;display:flex;justify-content:space-between;margin-bottom:6px;opacity:.55}
+.modal:has(.ticket.big){max-width:340px}
 .ticket.big:hover{transform:scale(1.02)}
 .ticket.big.sel{opacity:1;border-color:#ff4fa3;box-shadow:0 4px 0 #ff4fa355;animation:pulse-in .35s cubic-bezier(.3,1.7,.5,1)}
 .muted{color:var(--muted);margin:0 0 14px}
@@ -714,10 +715,9 @@ function render(){if(SIM||!G)return;const me=human(),myTurn=cur()===me&&!G.over&
   $("log").innerHTML=G.log.map(m=>`<div>${m}</div>`).join("");save();broadcast()}
 
 function showTickets(){const pd=G.pending,sel=new Set(pd.offered);ticketsOpen=true;
-  const draw=()=>{ov(`<h2>${pd.initial?"Choose your destinations":"New destination tickets"}</h2>
-    <p class="muted">Keep at least ${pd.min}.</p>
+  const draw=()=>{ov(`<h2>Destinations</h2>
     ${pd.offered.map(t=>ticketHTML(t,"big"+(sel.has(t)?" sel":""))).join("")}
-    <button class="primary wide" id="keepBtn" ${sel.size<pd.min?"disabled":""}>Keep ${sel.size}</button>`);
+    <button class="primary wide" id="keepBtn" ${sel.size<pd.min?"disabled":""}>${sel.size<pd.min?"Keep at least "+pd.min:"Keep "+sel.size}</button>`);
     overlay.querySelectorAll("[data-t]").forEach(el=>{const t=+el.dataset.t;el.onclick=()=>{sel.has(t)?sel.delete(t):sel.add(t);draw();hl(t)};
       el.onmouseenter=()=>hl(t);el.onmouseleave=()=>hl(null)});
     $("keepBtn").onclick=()=>{closeOv();hl(null);ticketsOpen=false;act("keepTickets",pd.offered.filter(t=>sel.has(t)))}};
