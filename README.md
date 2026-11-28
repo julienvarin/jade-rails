@@ -1,6 +1,8 @@
 # Jade Rails
 
-A train route-building board game across East Asia, Germany, France or Africa, for 1 player against 1–3 bots (Easy, Medium, Hard).
+A train route-building board game across East Asia, Germany, France, Africa or the Middle East, for 1 player against 1–3 bots (Easy, Medium, Hard).
+
+**Play online: https://julienvarin.github.io/jade-rails/** (the Pop version).
 
 Open `jade-rails.html` in any browser. No install, no server, works offline.
 
