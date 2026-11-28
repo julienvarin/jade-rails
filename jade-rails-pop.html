@@ -116,6 +116,15 @@ button:disabled{opacity:.45;cursor:default}
 .ltag{display:block;font-size:12px;font-weight:600;color:#d9480f;margin-bottom:1px}
 .ticket.done{background:#e3fbec;border-color:#51cf66}
 .ticket.done b{background:var(--go)}
+/* Hovering a ticket in your hand blurs it into its progress side. */
+.ticket{position:relative;--bc:#7c5cff}.ticket.long{--bc:#ff922b}
+.ticket .tb{position:absolute;inset:0;border-radius:13px;background:inherit;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:0 12px;font-weight:700;opacity:0;filter:blur(6px);transform:scale(.92);transition:opacity .3s,filter .3s,transform .35s cubic-bezier(.3,1.8,.5,1);pointer-events:none}
+.ticket .tb i{display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--bc) var(--p),#2b1d521a 0);box-shadow:inset 0 -2px 0 #0002}
+.ticket.blocked .tb{background:#ffe3e3;color:#c92a2a;align-items:center;font-size:15px}
+.ticket.blocked{border-color:#ff8787}
+.tickets .ticket:hover .tb{opacity:1;filter:none;transform:none}
+.tickets .ticket>:not(.tb){transition:filter .3s,opacity .3s}
+.tickets .ticket:has(.tb):hover>:not(.tb){filter:blur(6px);opacity:0}
 .ticket.big{font-size:15px;padding:6px 10px;cursor:pointer;display:flex;justify-content:space-between;margin-bottom:6px;opacity:.55}
 .modal:has(.ticket.big){max-width:340px}
 .ticket.big:hover{transform:scale(1.02)}
@@ -691,11 +700,16 @@ function ov(html){overlay.innerHTML=`<div class="modal"><div class="grip" title=
     addEventListener("pointermove",mv);addEventListener("pointerup",up)}}
 const card=(c,inner)=>(c==="wreck"?`<span class="boom">💥</span>`:`<svg class="ic" viewBox="0 0 64 36"><use href="#${c==="wild"?"loco":"car"}"/></svg>`)+(inner||"");
 // destination ticket: mini map with both cities and a dashed line between them
-function ticketHTML(t,cls){const T=TICKETS[t],[x1,y1]=XY(T.a),[x2,y2]=XY(T.b);
+function ticketHTML(t,cls,back){const T=TICKETS[t],[x1,y1]=XY(T.a),[x2,y2]=XY(T.b);
   return`<div class="ticket ${cls}${T.long?" long":""}" data-t="${t}"><svg class="mm" viewBox="0 0 ${W} ${H}"><use href="#mini"/>
     <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#b45309" stroke-width="20" stroke-dasharray="40 26" stroke-linecap="round"/>
     <circle cx="${x1}" cy="${y1}" r="52" fill="#e5484d" stroke="#fff" stroke-width="16"/><circle cx="${x2}" cy="${y2}" r="52" fill="#e5484d" stroke="#fff" stroke-width="16"/></svg>
-    <span class="tt">${T.long?`<span class="ltag">Long route</span>`:""}${cls.includes("done")?"✓ ":""}${T.a} →<br>${T.b}</span><b>${T.pts}</b></div>`}
+    <span class="tt">${T.long?`<span class="ltag">Long route</span>`:""}${cls.includes("done")?"✓ ":""}${T.a} →<br>${T.b}</span><b>${T.pts}</b>${back||""}</div>`}
+// Cars still needed on the cheapest path through your routes (free) and open routes, and how much of that path you already own.
+function progress(p,t){const T=TICKETS[t],s=shortest(T.a,T.b,r=>G.owner[r.id]===p.i?0:free(r,p)?r.len:Infinity);
+  if(s.cost===Infinity)return["blocked",`<div class="tb">Blocked</div>`];
+  const total=s.routes.reduce((a,id)=>a+ROUTES[id].len,0);
+  return["",`<div class="tb">${s.cost} more to go<i style="--p:${Math.round(100*(total-s.cost)/total)}%"></i></div>`]}
 const closeOv=()=>overlay.classList.add("hidden");
 const nope=m=>{sfx("error");toast(m)};
 let toastT;function toast(m){if(SIM)return;const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),1800)}
@@ -751,7 +765,7 @@ function render(){if(SIM||!G)return;const me=human(),myTurn=cur()===me&&!G.over&
     `<div class="tcard deck ${!myTurn||!(G.deck.length||G.discard.length)?"disabled":""}" data-i="deck" title="Draw from deck"><small>Deck</small>${G.deck.length+G.discard.length}</div>`;
   $("ticketBtn").disabled=!myTurn||G.drawn>0||!G.tdeck.length;
   $("hand").innerHTML=[...COLORS,"wild",...(G.fun?["wreck"]:[])].map(c=>`<div class="tcard c-${c} ${me.hand[c]?"":"zero"}" title="${c}">${card(c,`<span class="n">${me.hand[c]}</span>`)}</div>`).join("");
-  $("tickets").innerHTML=me.tickets.map(t=>{const T=TICKETS[t];return ticketHTML(t,connected(me,T.a,T.b)?"done":"")}).join("")||`<span class="sub">None yet</span>`;
+  $("tickets").innerHTML=me.tickets.map(t=>{const T=TICKETS[t];if(connected(me,T.a,T.b))return ticketHTML(t,"done");const[c,b]=progress(me,t);return ticketHTML(t,c,b)}).join("")||`<span class="sub">None yet</span>`;
   const stuck=myTurn&&!G.drawn&&!canDrawAny()&&!G.tdeck.length&&!ROUTES.some(r=>routeOk(r,me)&&payOptions(r,me).length);
   $("status").innerHTML=(G.over?"Game over":G.pending?(G.pending.p===ME?"Choose your destination tickets":`${G.players[G.pending.p].name} is choosing tickets…`):
     myTurn?(G.drawn?"Draw one more card (not a face-up wild)":"Your turn: draw 2 cards, claim a route, or draw tickets"):`${cur().name} is playing…`)+
