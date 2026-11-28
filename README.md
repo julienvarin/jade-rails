@@ -10,6 +10,14 @@ Open `jade-rails.html` in any browser. No install, no server, works offline.
 - The game autosaves in your browser; reopen the file to resume.
 - Zoom with trackpad scroll or pinch, drag to move the map.
 
+## Fun mode (Pop version)
+
+Tick **Fun mode** in the menu before starting:
+
+- **Express lines**: 6 busy routes per map take two colors, half the cards in each (wilds fill gaps).
+- **Ferries** (⚓): routes over water need at least one wild.
+- **Wrecker cards** (💥): 6 in the deck. Spend 2 on your turn to clear someone else's route. They keep the points and get their trains back, and anyone can claim it again.
+
 ## Play online with friends
 
 One player clicks **Host a room** and shares the 4-letter code (or the link). Friends type their name, enter the code and click **Join**. The host can fill empty seats with bots, up to 4 players.
