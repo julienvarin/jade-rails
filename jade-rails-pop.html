@@ -343,7 +343,7 @@ const PTS=[0,1,2,4,7,10,15];
 const PCOL=["#12a594","#d6409f","#a1662f","#5b5bd6"];
 const LEVELS=["Easy","Medium","Hard"];
 const BOT_NAMES=["Mei","Kenji","Arun"];
-const WRECKS=6,WRECK_COST=2; // fun mode: wrecker cards in the deck, and how many clear one route
+const WRECKS=3,WRECK_COST=2; // fun mode: wrecker cards in the deck, and how many clear one route
 
 function useMap(id){if(MAP===MAPS[id])return;MAP=MAPS[id];({cities:CITIES,land:LAND}=MAP);
   const[lo,la,sx,sy]=MAP.proj;LL=([lon,lat])=>[(lon-lo)*sx,(la-lat)*sy];ROUTES=[];
@@ -412,8 +412,8 @@ function newGame(setup,map=MAP.id,fun=false){clearTimeout(timer);useMap(map);
 
 function drawDeck(){if(!G.deck.length){G.deck=shuffle(G.discard);G.discard=[]}return G.deck.pop()||null}
 function refill(){for(let t=0;t<4;t++){for(let i=0;i<5;i++)if(!G.faceUp[i])G.faceUp[i]=drawDeck();
-  if(t===3||G.faceUp.filter(c=>c==="wild").length<3)return;
-  log("Three wilds face-up: market reshuffled.");G.discard.push(...G.faceUp.filter(Boolean));G.faceUp=Array(5).fill(null)}}
+  if(t===3||G.faceUp.filter(c=>c==="wild"||c==="wreck").length<3)return; // wreckers count like wilds
+  log("Three wilds or wreckers face-up: market reshuffled.");G.discard.push(...G.faceUp.filter(Boolean));G.faceUp=Array(5).fill(null)}}
 const canDrawAny=second=>G.deck.length||G.discard.length||G.faceUp.some(c=>c&&(!second||c!=="wild"));
 
 function takeFace(i){const c=G.faceUp[i];if(!c||(c==="wild"&&G.drawn))return false;const p=cur();
