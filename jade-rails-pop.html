@@ -811,9 +811,13 @@ function showEnd(){const R=G.results;
       <td>+${r.plus} / −${r.minus}</td><td>${r.long}${r.bonus?" (+10)":""}</td><td><b>${r.total}</b></td></tr>`).join("")}</table>
     <div class="row"><button class="ghost wide" id="viewBtn">View board</button><button class="primary wide" id="againBtn">New game</button></div>`);
   $("viewBtn").onclick=closeOv;$("againBtn").onclick=showSetup}
-// Map thumbnails for the setup panel, drawn once from each map's coastlines (every 3rd point is plenty at this size).
+// Map thumbnails for the setup panel, drawn once from each map's coastlines.
 const thumb=m=>m.thumb??=(()=>{const[lo,la,sx,sy]=m.proj,P=([x,y])=>((x-lo)*sx).toFixed(0)+","+((la-y)*sy).toFixed(0);
-  return`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect width="${W}" height="${H}" fill="#a3daf3"/><g fill="#c9f2b0" stroke="#2b1d52" stroke-width="12" stroke-linejoin="round">${m.land.map(p=>`<polygon points="${p.filter((_,i)=>i%3===0).map(P).join(" ")}"/>`).join("")}</g></svg>`})();
+  // Coastline only, no country borders: ink outline under the land, then the land fill on top hides the shared edges.
+  const land=m.land.map(p=>`<polygon points="${p.map(P).join(" ")}"/>`).join(""); // full detail so neighbors share edges exactly
+  return`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect width="${W}" height="${H}" fill="#a3daf3"/><g fill="#86c6e6" transform="translate(14 18)">${land}</g>
+    <g fill="#fffaea" stroke="#fffaea" stroke-width="34" stroke-linejoin="round">${land}</g><g fill="#2b1d52" stroke="#2b1d52" stroke-width="14" stroke-linejoin="round">${land}</g>
+    <g fill="#9be07a" stroke="#9be07a" stroke-width="6" stroke-linejoin="round">${land}</g></svg>`})();
 const mapVal=()=>overlay.querySelector("[name=mp]:checked")?.value||MAP.id;
 function showSetup(){const sv=loadSave();
   ov(`<h2>Jade Rails Pop</h2>
